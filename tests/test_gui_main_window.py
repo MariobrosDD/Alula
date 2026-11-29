@@ -2,12 +2,14 @@ import re
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox
 
 from alula.gui.aircraft_page import NO_AIRCRAFT_TEXT
 from alula.gui.aircraft_summary import aircraft_summary, key_figures
 from alula.gui.main_window import MainWindow, removal_dialog
+from alula.gui.title_bar import WindowAction
 from alula.gui.widgets import KeyValueCard, Section, StatTile
 
 
@@ -55,9 +57,41 @@ def test_starts_empty_without_an_aircraft_file(empty_window):
 
 
 def test_sidebar_starts_on_the_aircraft_page(window):
-    assert list(window.navigation_buttons) == ["Aircraft"]
+    assert list(window.navigation_buttons) == ["Aircraft", "Trim", "Modes", "Flight"]
     assert window.current_page_name() == "Aircraft"
     assert window.pages.currentWidget() is window.aircraft_page
+
+
+@pytest.mark.parametrize("name, attribute", [("Trim", "trim_page"), ("Modes", "modes_page"), ("Flight", "flight_page")])
+def test_sidebar_switches_to_each_analysis_page(window, name, attribute):
+    window.show_page(name)
+    assert window.current_page_name() == name
+    assert window.pages.currentWidget() is getattr(window, attribute)
+
+
+def test_loading_an_aircraft_feeds_every_analysis_page(empty_window, light_aircraft_file):
+    empty_window.load_aircraft(light_aircraft_file)
+    for page in empty_window.analysis_pages:
+        assert page.aircraft == empty_window.aircraft
+        assert page.notice.isHidden()
+    assert len(empty_window.trim_page.figures.tiles) == 4
+    assert len(empty_window.modes_page.table_rows()) == 5
+
+
+def test_removing_the_aircraft_empties_every_analysis_page(window, monkeypatch):
+    monkeypatch.setattr(window, "confirm_removal", lambda name: True)
+    window.remove_aircraft()
+    for page in window.analysis_pages:
+        assert page.aircraft is None
+        assert not page.notice.isHidden()
+
+
+def test_closing_the_window_cancels_a_running_flight(qtbot, window):
+    window.flight_page.duration.set_value(1200.0)
+    window.flight_page.start_flight()
+    assert window.flight_page.is_running()
+    window.close()
+    assert not window.flight_page.is_running()
 
 
 def test_stat_tiles_show_the_key_figures(window, light_aircraft):
@@ -73,6 +107,65 @@ def test_only_the_first_key_figure_has_no_divider(window):
 def test_window_and_sidebar_show_the_logo(window):
     assert not window.windowIcon().isNull()
     assert not window.logo.pixmap().isNull()
+
+
+def test_window_draws_its_own_title_bar_instead_of_the_system_one(window):
+    assert window.windowFlags() & Qt.WindowType.FramelessWindowHint
+    assert window.menuWidget() is window.title_bar
+
+
+def test_title_bar_follows_the_window_title(window, confirm):
+    assert window.title_bar.title.text() == "ALULA - LIGHT AIRCRAFT"
+    confirm(True)
+    window.remove_aircraft()
+    assert window.title_bar.title.text() == "ALULA"
+
+
+def test_menus_live_in_the_title_bar(window):
+    menus = [action.text() for action in window.title_bar.menu_bar.actions()]
+    assert menus == ["&File", "&Help"]
+    file_menu = window.title_bar.menu_bar.actions()[0].menu()
+    assert window.open_action in file_menu.actions()
+
+
+@pytest.fixture
+def shown_window(qtbot, window):
+    window.show()
+    qtbot.waitExposed(window)
+    return window
+
+
+def test_normal_window_has_a_hairline_edge_and_resize_grips(shown_window):
+    margins = shown_window.contentsMargins()
+    assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (1, 1, 1, 1)
+    assert shown_window.title_bar.geometry().topLeft() == QPoint(1, 1)
+    assert len(shown_window.resize_grips) == 8
+    assert all(grip.isVisible() for grip in shown_window.resize_grips)
+    assert shown_window.childAt(shown_window.width() - 2, shown_window.height() - 2) is shown_window.resize_grips[-1]
+
+
+def test_maximized_window_drops_the_edge_and_grips(qtbot, shown_window):
+    shown_window.title_bar.maximize_button.click()
+    qtbot.waitUntil(shown_window.isMaximized)
+    assert shown_window.contentsMargins().left() == 0
+    assert not any(grip.isVisible() for grip in shown_window.resize_grips)
+    assert shown_window.title_bar.maximize_button.action is WindowAction.RESTORE
+    shown_window.title_bar.maximize_button.click()
+    qtbot.waitUntil(lambda: not shown_window.isMaximized())
+    assert all(grip.isVisible() for grip in shown_window.resize_grips)
+    assert shown_window.title_bar.maximize_button.action is WindowAction.MAXIMIZE
+
+
+def test_title_bar_close_button_closes_and_cancels_flights(qtbot, shown_window):
+    shown_window.flight_page.duration.set_value(1200.0)
+    shown_window.flight_page.start_flight()
+    shown_window.title_bar.close_button.click()
+    assert not shown_window.isVisible()
+    assert not shown_window.flight_page.is_running()
+
+
+def test_status_bar_has_no_second_resize_grip(window):
+    assert not window.statusBar().isSizeGripEnabled()
 
 
 def test_sidebar_entries_are_numbered(window):

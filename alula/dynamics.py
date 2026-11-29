@@ -39,6 +39,13 @@ class State:
                 raise ValueError(f"{name} must have {size} components, got shape {values.shape}")
             object.__setattr__(self, name, values)
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, State):
+            return NotImplemented
+        return all(
+            np.array_equal(getattr(self, name), getattr(other, name)) for name in STATE_COMPONENT_SIZES
+        )
+
     @property
     def altitude(self) -> float:
         return -float(self.position_ned[2])

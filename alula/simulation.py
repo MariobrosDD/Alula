@@ -15,6 +15,7 @@ from alula.integrators import rk4_step, step_count
 from alula.rotations import euler_from_quaternion, normalize_quaternion, quaternion_from_euler
 
 ControlLaw = Callable[[float, State], Controls]
+PROGRESS_UPDATES = 100
 
 
 class Termination(Enum):
@@ -98,9 +99,11 @@ def simulate(
     controls: Controls | ControlLaw,
     duration: float,
     time_step: float = 0.01,
+    on_progress: Callable[[float], None] | None = None,
 ) -> SimulationResult:
     steps = step_count(time_step, duration)
     control_law = _as_control_law(controls)
+    progress_stride = max(1, steps // PROGRESS_UPDATES)
 
     state = start.to_array()
     times = [0.0]
@@ -127,6 +130,8 @@ def simulate(
         times.append(time + time_step)
         states.append(state)
         applied_controls.append(command)
+        if on_progress is not None and (index + 1) % progress_stride == 0:
+            on_progress((index + 1) / steps)
 
         if State.from_array(state).altitude <= 0.0:
             termination = Termination.GROUND_CONTACT

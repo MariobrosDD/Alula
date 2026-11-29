@@ -6,6 +6,8 @@ SECONDARY_TEXT = "#8f8f8f"
 MUTED_TEXT = "#585858"
 WHITE = "#ffffff"
 BLACK = "#000000"
+WINDOW_EDGE = "#303030"
+BUTTON_HOVER = "#1c1c1c"
 
 DISPLAY_FONT = '"Segoe UI Variable Display Light", "Segoe UI Light", "Helvetica Neue", Arial, sans-serif'
 TEXT_LIGHT_FONT = '"Segoe UI Variable Display Semilight", "Segoe UI Semilight", "Segoe UI", sans-serif'
@@ -111,6 +113,77 @@ QPushButton#QuietButton:disabled, QPushButton#OutlineButton:disabled {{
 QMessageBox QLabel {{
     color: {PRIMARY_TEXT};
 }}
+#FieldLabel {{
+    color: {SECONDARY_TEXT};
+    font-size: 7.5pt;
+    letter-spacing: 2px;
+}}
+QDoubleSpinBox#NumberInput {{
+    background: transparent;
+    color: {PRIMARY_TEXT};
+    font-family: {MONO_FONT};
+    font-size: 13pt;
+    border: none;
+    border-bottom: 1px solid {SECONDARY_TEXT};
+    padding: 4px 0px 6px 0px;
+    selection-background-color: {WHITE};
+    selection-color: {BLACK};
+}}
+QDoubleSpinBox#NumberInput::up-button, QDoubleSpinBox#NumberInput::down-button {{
+    width: 0px;
+    height: 0px;
+    border: none;
+    subcontrol-origin: border;
+}}
+QDoubleSpinBox#NumberInput:focus {{
+    border-bottom: 1px solid {WHITE};
+}}
+QDoubleSpinBox#NumberInput:disabled {{
+    color: {MUTED_TEXT};
+    border-bottom: 1px solid {HAIRLINE};
+}}
+#Notice {{
+    color: {SECONDARY_TEXT};
+    font-size: 11pt;
+}}
+#ErrorText {{
+    color: {PRIMARY_TEXT};
+    border-left: 2px solid {WHITE};
+    padding: 4px 0px 4px 14px;
+}}
+#Outcome {{
+    font-family: {MONO_FONT};
+    color: {SECONDARY_TEXT};
+    font-size: 9pt;
+}}
+QProgressBar#Progress {{
+    background: {HAIRLINE};
+    border: none;
+}}
+QProgressBar#Progress::chunk {{
+    background: {WHITE};
+}}
+QTabWidget#PlotTabs::pane {{
+    border: none;
+    border-top: 1px solid {HAIRLINE};
+}}
+QTabWidget#PlotTabs QTabBar::tab {{
+    background: transparent;
+    color: {SECONDARY_TEXT};
+    padding: 10px 18px 10px 0px;
+    margin-right: 18px;
+    font-size: 8pt;
+    letter-spacing: 2px;
+    border: none;
+    border-bottom: 1px solid transparent;
+}}
+QTabWidget#PlotTabs QTabBar::tab:selected {{
+    color: {WHITE};
+    border-bottom: 1px solid {WHITE};
+}}
+QTabWidget#PlotTabs QTabBar::tab:hover {{
+    color: {PRIMARY_TEXT};
+}}
 QMessageBox {{
     background: {BACKGROUND};
 }}
@@ -194,14 +267,39 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
     height: 0px;
     background: transparent;
 }}
-QMenuBar {{
+#TitleBar {{
     background: {BACKGROUND};
-    color: {SECONDARY_TEXT};
     border-bottom: 1px solid {HAIRLINE};
-    padding: 2px 6px;
+}}
+#WindowTitle {{
+    color: {MUTED_TEXT};
+    font-size: 7.5pt;
+    letter-spacing: 2px;
+}}
+QPushButton#WindowButton, QPushButton#CloseButton {{
+    background: transparent;
+    border: none;
+}}
+QPushButton#WindowButton:hover {{
+    background: {BUTTON_HOVER};
+}}
+QPushButton#WindowButton:pressed {{
+    background: {HAIRLINE};
+}}
+QPushButton#CloseButton:hover {{
+    background: {WHITE};
+}}
+QPushButton#CloseButton:pressed {{
+    background: {SECONDARY_TEXT};
+}}
+QMenuBar {{
+    background: transparent;
+    color: {SECONDARY_TEXT};
+    border: none;
+    padding: 0px;
 }}
 QMenuBar::item {{
-    padding: 5px 10px;
+    padding: 6px 10px;
     background: transparent;
 }}
 QMenuBar::item:selected {{

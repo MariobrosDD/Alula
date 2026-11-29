@@ -35,9 +35,12 @@ pip install -e ".[gui]"
 alula-gui
 ```
 
-Opens the Alula desktop application, built with Qt (PySide6). It currently shows every parameter of the
-loaded aircraft (geometry, mass and inertia, propulsion and stability derivatives) and can open other
-aircraft files from **File > Open aircraft...**. Trim, dynamic modes and autopilot flights are coming next.
+Opens the Alula desktop application, built with Qt (PySide6). Four pages, one per step of the analysis:
+
+- **Aircraft**: every parameter of the loaded aircraft file, its key figures and a to-scale top view.
+- **Trim**: the angle of attack, elevator and throttle that hold steady flight, recomputed as you type.
+- **Modes**: the five dynamic modes and the eigenvalue map at any flight condition.
+- **Flight**: an autopilot flight simulated in the background, with time histories and ground track.
 
 ## First flight
 

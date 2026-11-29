@@ -210,3 +210,13 @@ def test_cutting_the_engine_decelerates_the_aircraft(light_aircraft):
 def test_aircraft_below_ground_is_rejected(light_aircraft):
     with pytest.raises(ValueError, match="ISA"):
         aircraft_derivatives(trimmed_cruise_state(altitude=-10.0), TRIM_CONTROLS, light_aircraft)
+
+
+def test_states_with_the_same_values_are_equal():
+    first = make_state(position=(1.0, 2.0, -3.0), velocity=(50.0, 0.0, 1.0), pitch=0.1)
+    second = make_state(position=(1.0, 2.0, -3.0), velocity=(50.0, 0.0, 1.0), pitch=0.1)
+    assert first == second
+
+
+def test_states_with_different_values_are_not_equal():
+    assert make_state(velocity=(50.0, 0.0, 0.0)) != make_state(velocity=(51.0, 0.0, 0.0))

@@ -187,3 +187,35 @@ def test_figures_can_be_saved_as_png(tmp_path, light_aircraft, trimmed, turning_
     path = tmp_path / f"{make_figure}.png"
     figures[make_figure]().savefig(path)
     assert path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def is_grey(colour):
+    red, green, blue, _ = matplotlib.colors.to_rgba(colour)
+    return math.isclose(red, green, abs_tol=1e-6) and math.isclose(green, blue, abs_tol=1e-6)
+
+
+def test_monochrome_style_draws_every_line_in_grey(turning_flight):
+    from alula.plotting import MONOCHROME_DARK_STYLE
+
+    figure = plot_flight(turning_flight, style=MONOCHROME_DARK_STYLE)
+    assert is_grey(figure.get_facecolor())
+    for axes in figure.axes:
+        assert is_grey(axes.get_facecolor())
+        for line in axes.get_lines():
+            assert is_grey(line.get_color())
+
+
+def test_monochrome_style_tells_series_apart_by_line_style(turning_flight):
+    from alula.plotting import MONOCHROME_DARK_STYLE
+
+    surfaces = panel(plot_flight(turning_flight, style=MONOCHROME_DARK_STYLE), "Control surfaces")
+    styles = [line_labelled(surfaces, name).get_linestyle() for name in ("elevator", "aileron", "rudder")]
+    assert len(set(styles)) == 3
+
+
+def test_embedded_figures_are_not_managed_by_pyplot(turning_flight, light_aircraft, trimmed):
+    before = set(plt.get_fignums())
+    plot_flight(turning_flight, standalone=False)
+    plot_ground_track(turning_flight.history(), standalone=False)
+    plot_modes(aircraft_modes(linearize(light_aircraft, trimmed)), standalone=False)
+    assert set(plt.get_fignums()) == before

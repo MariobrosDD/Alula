@@ -1,7 +1,16 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QIcon, QKeySequence, QPixmap
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import (
+    QAction,
+    QColor,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPaintEvent,
+    QPixmap,
+    QResizeEvent,
+)
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFileDialog,
@@ -20,7 +29,11 @@ from alula import __version__
 from alula.aircraft import Aircraft, load_aircraft
 from alula.gui.aircraft_page import AircraftPage
 from alula.gui.assets import APP_ICON_PNG, LOGO_MARK_PNG
-from alula.gui.theme import STYLE_SHEET
+from alula.gui.flight_page import FlightPage
+from alula.gui.modes_page import ModesPage
+from alula.gui.trim_page import TrimPage
+from alula.gui.theme import STYLE_SHEET, WINDOW_EDGE
+from alula.gui.title_bar import ResizeGrip, TitleBar, create_resize_grips
 from alula.gui.widgets import warning_pixmap
 
 APPLICATION_NAME = "Alula"
@@ -31,6 +44,7 @@ EMPTY_STATUS = "Open an aircraft file to begin"
 WARNING_ICON_SIZE = 44
 SIDEBAR_WIDTH = 220
 LOGO_MARK_SIZE = 26
+WINDOW_EDGE_WIDTH = 1
 ABOUT_TEXT = (
     f"<h3>{APPLICATION_NAME} {__version__}</h3>"
     "<p>A six-degree-of-freedom flight dynamics simulator, built from first principles.</p>"
@@ -50,7 +64,17 @@ class MainWindow(QMainWindow):
         self.aircraft: Aircraft | None = None
         self.aircraft_file: Path | None = None
         self.navigation_buttons: dict[str, QPushButton] = {}
+        self.resize_grips: list[ResizeGrip] = []
 
+        self.setWindowFlags(
+            Qt.WindowType.Window
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowSystemMenuHint
+            | Qt.WindowType.WindowMinMaxButtonsHint
+        )
+        self.title_bar = TitleBar()
+        self.setMenuWidget(self.title_bar)
+        self.windowTitleChanged.connect(self.title_bar.set_title)
         self.setWindowTitle(APPLICATION_NAME)
         self.setWindowIcon(QIcon(str(APP_ICON_PNG)))
         self.setStyleSheet(STYLE_SHEET)
@@ -66,6 +90,15 @@ class MainWindow(QMainWindow):
         self.aircraft_page.remove_requested.connect(self.remove_aircraft)
         self.add_page("Aircraft", self.aircraft_page)
 
+        self.trim_page = TrimPage()
+        self.modes_page = ModesPage()
+        self.flight_page = FlightPage()
+        self.analysis_pages = (self.trim_page, self.modes_page, self.flight_page)
+        for name, page in zip(("Trim", "Modes", "Flight"), self.analysis_pages):
+            self.add_page(name, page)
+            self.aircraft_loaded.connect(page.set_aircraft)
+            self.aircraft_removed.connect(lambda page=page: page.set_aircraft(None))
+
         central = QWidget()
         layout = QHBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -75,7 +108,10 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self._create_menus()
+        self.statusBar().setSizeGripEnabled(False)
         self.statusBar().showMessage(EMPTY_STATUS)
+        self.resize_grips = create_resize_grips(self)
+        self._sync_frame()
         self.show_page("Aircraft")
         self._refresh_actions()
 
@@ -147,6 +183,41 @@ class MainWindow(QMainWindow):
     def show_about(self) -> None:
         QMessageBox.about(self, f"About {APPLICATION_NAME}", ABOUT_TEXT)
 
+    def closeEvent(self, event) -> None:
+        self.flight_page.cancel_flight()
+        super().closeEvent(event)
+
+    def has_frame(self) -> bool:
+        return not (self.isMaximized() or self.isFullScreen())
+
+    def _sync_frame(self) -> None:
+        framed = self.has_frame()
+        edge = WINDOW_EDGE_WIDTH if framed else 0
+        self.setContentsMargins(edge, edge, edge, edge)
+        self.title_bar.sync_window_state(maximized=not framed)
+        for grip in self.resize_grips:
+            grip.setVisible(framed)
+            grip.place(self.width(), self.height())
+        self.update()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() is QEvent.Type.WindowStateChange:
+            self._sync_frame()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        for grip in self.resize_grips:
+            grip.place(self.width(), self.height())
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        if self.has_frame():
+            painter = QPainter(self)
+            painter.setPen(QColor(WINDOW_EDGE))
+            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            painter.end()
+
     def _create_sidebar(self) -> QFrame:
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
@@ -201,13 +272,13 @@ class MainWindow(QMainWindow):
         self.about_action = QAction(f"&About {APPLICATION_NAME}", self)
         self.about_action.triggered.connect(self.show_about)
 
-        file_menu = self.menuBar().addMenu("&File")
+        file_menu = self.title_bar.menu_bar.addMenu("&File")
         file_menu.addAction(self.open_action)
         file_menu.addAction(self.remove_action)
         file_menu.addSeparator()
         file_menu.addAction(self.quit_action)
 
-        help_menu = self.menuBar().addMenu("&Help")
+        help_menu = self.title_bar.menu_bar.addMenu("&Help")
         help_menu.addAction(self.about_action)
 
 

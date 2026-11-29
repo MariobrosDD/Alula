@@ -170,3 +170,19 @@ def test_history_arrays_have_one_value_per_time(cruise):
 def test_rejects_invalid_time_settings(cruise, time_step, duration):
     with pytest.raises(ValueError):
         simulate(cruise["aircraft"], cruise["start"], cruise["controls"], duration, time_step)
+
+
+def test_progress_is_reported_from_zero_to_one(cruise):
+    reported = []
+    simulate(cruise["aircraft"], cruise["start"], cruise["controls"], 10.0, 0.01, on_progress=reported.append)
+    assert len(reported) == 100
+    assert reported == sorted(reported)
+    assert reported[-1] == pytest.approx(1.0)
+    assert reported[0] > 0.0
+
+
+def test_progress_stops_when_the_simulation_ends_early(cruise):
+    reported = []
+    start = initial_state(50.0, cruise["airspeed"], TRIM_ALPHA, flight_path_angle=math.radians(-20.0))
+    simulate(cruise["aircraft"], start, Controls(elevator=TRIM_ELEVATOR), 30.0, 0.01, on_progress=reported.append)
+    assert reported and reported[-1] < 0.2

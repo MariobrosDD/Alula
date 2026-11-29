@@ -29,6 +29,7 @@ ROW_GAP = 40
 
 class AircraftPage(QWidget):
     open_requested = Signal()
+    remove_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -46,13 +47,19 @@ class AircraftPage(QWidget):
         self.open_button.setObjectName("OutlineButton")
         self.open_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_button.clicked.connect(self.open_requested.emit)
+        self.remove_button = QPushButton("REMOVE AIRCRAFT")
+        self.remove_button.setObjectName("QuietButton")
+        self.remove_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.remove_button.clicked.connect(self.remove_requested.emit)
 
         heading = QVBoxLayout()
         heading.setSpacing(6)
         heading.addWidget(self.title)
         heading.addWidget(self.source)
         header = QHBoxLayout()
+        header.setSpacing(12)
         header.addLayout(heading, stretch=1)
+        header.addWidget(self.remove_button, alignment=Qt.AlignmentFlag.AlignBottom)
         header.addWidget(self.open_button, alignment=Qt.AlignmentFlag.AlignBottom)
 
         self.figure_strip = QFrame()
@@ -84,13 +91,24 @@ class AircraftPage(QWidget):
         layout.setSpacing(32)
         layout.addLayout(header)
         layout.addWidget(scroll, stretch=1)
+        self.show_empty()
+
+    def has_aircraft(self) -> bool:
+        return bool(self.cards)
+
+    def show_empty(self) -> None:
+        self.title.setText(NO_AIRCRAFT_TEXT)
+        self.source.setText(EMPTY_HINT)
+        self._clear_content()
+        self.figure_strip.setVisible(False)
+        self.remove_button.setEnabled(False)
 
     def show_aircraft(self, aircraft: Aircraft, source: Path | None = None) -> None:
         self.title.setText(aircraft.name)
         self.source.setText(str(source) if source else "")
-        _clear(self.stats_row)
-        _clear(self.grid)
-        self.cards.clear()
+        self._clear_content()
+        self.figure_strip.setVisible(True)
+        self.remove_button.setEnabled(True)
 
         self.stat_tiles = [
             StatTile(figure, first=index == 0) for index, figure in enumerate(key_figures(aircraft))
@@ -120,9 +138,17 @@ class AircraftPage(QWidget):
         row, column = divmod(len(flowing), GRID_COLUMNS)
         self.grid.addWidget(sections[TRAILING_SECTION], row + 1, column, 1, GRID_COLUMNS - column)
 
+    def _clear_content(self) -> None:
+        _clear(self.stats_row)
+        _clear(self.grid)
+        self.cards.clear()
+        self.stat_tiles = []
+        self.planform = None
+
 
 def _clear(layout: QLayout) -> None:
     while layout.count():
         widget = layout.takeAt(0).widget()
         if widget is not None:
+            widget.hide()
             widget.deleteLater()

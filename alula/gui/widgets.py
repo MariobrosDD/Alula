@@ -1,5 +1,5 @@
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from alula.aircraft import Geometry
@@ -202,3 +202,28 @@ class PlanformView(QWidget):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             text,
         )
+
+
+def warning_pixmap(size: int) -> QPixmap:
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    stroke = max(1.5, size / 24.0)
+    pen = QPen(QColor(theme.PRIMARY_TEXT), stroke)
+    pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+    painter.setPen(pen)
+    margin = stroke * 2.0
+    painter.drawPolygon(
+        QPolygonF(
+            [
+                QPointF(size / 2.0, margin),
+                QPointF(size - margin, size - margin),
+                QPointF(margin, size - margin),
+            ]
+        )
+    )
+    painter.drawLine(QPointF(size / 2.0, size * 0.40), QPointF(size / 2.0, size * 0.66))
+    painter.drawPoint(QPointF(size / 2.0, size * 0.78))
+    painter.end()
+    return pixmap

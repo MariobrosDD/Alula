@@ -7,7 +7,8 @@ from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox
 
 from alula.gui.aircraft_page import NO_AIRCRAFT_TEXT
 from alula.gui.aircraft_summary import aircraft_summary, key_figures
-from alula.gui.main_window import MainWindow
+from alula.gui.main_window import MainWindow, removal_dialog
+from alula.gui.widgets import KeyValueCard, Section, StatTile
 
 
 @pytest.fixture
@@ -182,3 +183,115 @@ def test_about_dialog_names_the_application(window, monkeypatch):
     window.about_action.trigger()
     assert shown and shown[0][0] == "About Alula"
     assert "six-degree-of-freedom" in shown[0][1]
+
+
+@pytest.fixture
+def confirm(monkeypatch, window):
+    asked = []
+
+    def answer_with(choice):
+        def fake_confirmation(aircraft_name):
+            asked.append(aircraft_name)
+            return choice
+
+        monkeypatch.setattr(window, "confirm_removal", fake_confirmation)
+        return asked
+
+    return answer_with
+
+
+def test_remove_is_available_only_with_an_aircraft_loaded(window, empty_window):
+    assert window.aircraft_page.remove_button.isEnabled()
+    assert window.remove_action.isEnabled()
+    assert not empty_window.aircraft_page.remove_button.isEnabled()
+    assert not empty_window.remove_action.isEnabled()
+
+
+def test_remove_asks_for_confirmation_naming_the_aircraft(window, confirm):
+    asked = confirm(False)
+    window.aircraft_page.remove_button.click()
+    assert asked == ["Light aircraft"]
+
+
+def test_cancelling_the_warning_keeps_the_aircraft(window, confirm, light_aircraft):
+    confirm(False)
+    assert not window.remove_aircraft()
+    assert window.aircraft == light_aircraft
+    assert window.aircraft_page.title.text() == "Light aircraft"
+    assert window.aircraft_page.remove_button.isEnabled()
+
+
+def test_confirming_removes_the_aircraft_and_shows_the_empty_page(qtbot, window, confirm):
+    confirm(True)
+    with qtbot.waitSignal(window.aircraft_removed, timeout=1000):
+        assert window.remove_aircraft()
+    assert window.aircraft is None
+    assert window.aircraft_file is None
+    assert window.windowTitle() == "Alula"
+    page = window.aircraft_page
+    assert page.title.text() == NO_AIRCRAFT_TEXT
+    assert page.cards == {} and page.stat_tiles == [] and page.planform is None
+    assert page.figure_strip.isHidden()
+    assert not page.remove_button.isEnabled()
+    assert not window.remove_action.isEnabled()
+    assert "Removed Light aircraft" in window.statusBar().currentMessage()
+
+
+def test_removing_does_not_delete_the_file_on_disk(window, confirm, light_aircraft_file):
+    confirm(True)
+    window.remove_aircraft()
+    assert light_aircraft_file.is_file()
+
+
+def test_an_aircraft_can_be_opened_again_after_removing_it(window, confirm, light_aircraft_file):
+    confirm(True)
+    window.remove_aircraft()
+    assert window.load_aircraft(light_aircraft_file)
+    assert window.aircraft_page.has_aircraft()
+    assert not window.aircraft_page.figure_strip.isHidden()
+    assert window.aircraft_page.remove_button.isEnabled()
+
+
+def test_remove_with_nothing_loaded_does_nothing(empty_window, monkeypatch):
+    monkeypatch.setattr(empty_window, "confirm_removal", lambda name: pytest.fail("should not ask"))
+    assert not empty_window.remove_aircraft()
+
+
+def test_menu_remove_uses_the_standard_close_shortcut(window):
+    assert window.remove_action.shortcut() == QKeySequence(QKeySequence.StandardKey.Close)
+
+
+def test_removal_warning_defaults_to_cancel(window):
+    dialog = removal_dialog(window, "Light aircraft")
+    remove = dialog.button(QMessageBox.StandardButton.Discard)
+    cancel = dialog.button(QMessageBox.StandardButton.Cancel)
+    assert "Light aircraft" in dialog.text()
+    assert "not deleted" in dialog.informativeText()
+    assert remove.text() == "Remove"
+    assert dialog.defaultButton() is cancel
+    assert dialog.escapeButton() is cancel
+
+
+def test_removal_warning_uses_a_monochrome_icon(window):
+    image = removal_dialog(window, "Light aircraft").iconPixmap().toImage()
+    assert not image.isNull()
+    drawn = [
+        image.pixelColor(x, y)
+        for x in range(image.width())
+        for y in range(image.height())
+        if image.pixelColor(x, y).alpha() > 0
+    ]
+    assert drawn
+    assert all(colour.red() == colour.green() == colour.blue() for colour in drawn)
+
+
+def test_removed_aircraft_leaves_no_visible_sections_behind(window, confirm):
+    confirm(True)
+    window.remove_aircraft()
+    leftovers = [
+        widget
+        for kind in (Section, KeyValueCard, StatTile)
+        for widget in window.aircraft_page.findChildren(kind)
+        if not widget.isHidden()
+    ]
+    assert leftovers == []

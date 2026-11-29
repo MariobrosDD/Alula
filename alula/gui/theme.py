@@ -92,6 +92,40 @@ QPushButton#OutlineButton:hover {{
     color: {BLACK};
     border: 1px solid {WHITE};
 }}
+QPushButton#QuietButton {{
+    background: transparent;
+    color: {SECONDARY_TEXT};
+    border: 1px solid {HAIRLINE};
+    padding: 9px 18px;
+    font-size: 8.5pt;
+    letter-spacing: 2px;
+}}
+QPushButton#QuietButton:hover {{
+    color: {PRIMARY_TEXT};
+    border: 1px solid {SECONDARY_TEXT};
+}}
+QPushButton#QuietButton:disabled, QPushButton#OutlineButton:disabled {{
+    color: {MUTED_TEXT};
+    border: 1px solid {FAINT_LINE};
+}}
+QMessageBox QLabel {{
+    color: {PRIMARY_TEXT};
+}}
+QMessageBox {{
+    background: {BACKGROUND};
+}}
+QMessageBox QPushButton {{
+    background: transparent;
+    color: {PRIMARY_TEXT};
+    border: 1px solid {SECONDARY_TEXT};
+    padding: 7px 18px;
+    min-width: 72px;
+}}
+QMessageBox QPushButton:hover, QMessageBox QPushButton:default {{
+    background: {WHITE};
+    color: {BLACK};
+    border: 1px solid {WHITE};
+}}
 #FigureStrip {{
     border-top: 1px solid {HAIRLINE};
     border-bottom: 1px solid {HAIRLINE};

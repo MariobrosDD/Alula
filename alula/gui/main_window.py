@@ -21,11 +21,14 @@ from alula.aircraft import Aircraft, load_aircraft
 from alula.gui.aircraft_page import AircraftPage
 from alula.gui.assets import APP_ICON_PNG, LOGO_MARK_PNG
 from alula.gui.theme import STYLE_SHEET
+from alula.gui.widgets import warning_pixmap
 
 APPLICATION_NAME = "Alula"
 TAGLINE = "6-DOF flight dynamics"
 DEFAULT_AIRCRAFT_FILE = Path(__file__).resolve().parents[2] / "aircraft" / "light_aircraft.toml"
 AIRCRAFT_FILE_FILTER = "Aircraft files (*.toml)"
+EMPTY_STATUS = "Open an aircraft file to begin"
+WARNING_ICON_SIZE = 44
 SIDEBAR_WIDTH = 220
 LOGO_MARK_SIZE = 26
 ABOUT_TEXT = (
@@ -38,6 +41,7 @@ ABOUT_TEXT = (
 
 class MainWindow(QMainWindow):
     aircraft_loaded = Signal(object)
+    aircraft_removed = Signal()
 
     def __init__(
         self, aircraft_file: Path | None = DEFAULT_AIRCRAFT_FILE, parent: QWidget | None = None
@@ -59,6 +63,7 @@ class MainWindow(QMainWindow):
 
         self.aircraft_page = AircraftPage()
         self.aircraft_page.open_requested.connect(self.open_aircraft_dialog)
+        self.aircraft_page.remove_requested.connect(self.remove_aircraft)
         self.add_page("Aircraft", self.aircraft_page)
 
         central = QWidget()
@@ -70,8 +75,9 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self._create_menus()
-        self.statusBar().showMessage("Open an aircraft file to begin")
+        self.statusBar().showMessage(EMPTY_STATUS)
         self.show_page("Aircraft")
+        self._refresh_actions()
 
         if aircraft_file is not None and aircraft_file.exists():
             self.load_aircraft(aircraft_file)
@@ -105,8 +111,30 @@ class MainWindow(QMainWindow):
         self.aircraft_page.show_aircraft(aircraft, path)
         self.setWindowTitle(f"{APPLICATION_NAME} - {aircraft.name}")
         self.statusBar().showMessage(f"Loaded {path}")
+        self._refresh_actions()
         self.aircraft_loaded.emit(aircraft)
         return True
+
+    def remove_aircraft(self) -> bool:
+        if self.aircraft is None or not self.confirm_removal(self.aircraft.name):
+            return False
+        removed_name = self.aircraft.name
+        self.aircraft = None
+        self.aircraft_file = None
+        self.aircraft_page.show_empty()
+        self.setWindowTitle(APPLICATION_NAME)
+        self.statusBar().showMessage(f"Removed {removed_name}. {EMPTY_STATUS}")
+        self._refresh_actions()
+        self.aircraft_removed.emit()
+        return True
+
+    def confirm_removal(self, aircraft_name: str) -> bool:
+        dialog = removal_dialog(self, aircraft_name)
+        dialog.exec()
+        return dialog.clickedButton() is dialog.button(QMessageBox.StandardButton.Discard)
+
+    def _refresh_actions(self) -> None:
+        self.remove_action.setEnabled(self.aircraft is not None)
 
     def open_aircraft_dialog(self) -> None:
         start_folder = self.aircraft_file.parent if self.aircraft_file else Path.cwd()
@@ -162,6 +190,10 @@ class MainWindow(QMainWindow):
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
         self.open_action.triggered.connect(self.open_aircraft_dialog)
 
+        self.remove_action = QAction("&Remove aircraft...", self)
+        self.remove_action.setShortcut(QKeySequence.StandardKey.Close)
+        self.remove_action.triggered.connect(self.remove_aircraft)
+
         self.quit_action = QAction("&Quit", self)
         self.quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         self.quit_action.triggered.connect(self.close)
@@ -171,8 +203,29 @@ class MainWindow(QMainWindow):
 
         file_menu = self.menuBar().addMenu("&File")
         file_menu.addAction(self.open_action)
+        file_menu.addAction(self.remove_action)
         file_menu.addSeparator()
         file_menu.addAction(self.quit_action)
 
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction(self.about_action)
+
+
+def removal_dialog(parent: QWidget, aircraft_name: str) -> QMessageBox:
+    dialog = QMessageBox(parent)
+    dialog.setObjectName("RemovalDialog")
+    dialog.setIconPixmap(warning_pixmap(WARNING_ICON_SIZE))
+    dialog.setWindowTitle("Remove aircraft")
+    dialog.setText(f"Remove {aircraft_name} from {APPLICATION_NAME}?")
+    dialog.setInformativeText(
+        "Its data will no longer be shown. The aircraft file on disk is not deleted "
+        "and can be opened again at any time."
+    )
+    remove = dialog.addButton(QMessageBox.StandardButton.Discard)
+    remove.setText("Remove")
+    remove.setObjectName("DialogButton")
+    cancel = dialog.addButton(QMessageBox.StandardButton.Cancel)
+    cancel.setObjectName("DialogButton")
+    dialog.setDefaultButton(cancel)
+    dialog.setEscapeButton(cancel)
+    return dialog
